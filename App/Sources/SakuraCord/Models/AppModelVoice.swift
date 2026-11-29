@@ -499,7 +499,11 @@ extension AppModel {
         voiceParticipants = []
         isLocallySpeaking = false
         voiceVideoFrames = [:]
-        if notifyDiscord, let ownUserID = snapshot?.currentUser.id {
+        if let channelID = channel?.id {
+            for (userID, state) in voiceStates where state.channelID == channelID {
+                voiceStates[userID] = nil
+            }
+        } else if notifyDiscord, let ownUserID = snapshot?.currentUser.id {
             voiceStates[ownUserID] = nil
         }
         voiceEncryptionVersion = nil
