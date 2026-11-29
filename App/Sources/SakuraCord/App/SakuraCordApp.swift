@@ -104,6 +104,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let notificationCenterDelegate = SakuraCordNotificationCenterDelegate()
     private var terminationPromptIsPresented = false
     private var sessionStartTask: Task<Void, Never>?
+    private var globalHotkeyManager: GlobalHotkeyManager?
+    private var globalHotkeysSettingObserver: NSObjectProtocol?
 
     override init() {
         SakuraCordOnboardingStore.registerInstallation()
@@ -121,6 +123,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.model = model
             AppAccentColorController.shared.start()
             model.reportApplicationActive(NSApp.isActive)
+            globalHotkeyManager = GlobalHotkeyManager.shared
+            globalHotkeyManager?.configure(with: model)
+            let globalHotkeysEnabled = SettingsPreferenceStore.shared.bool(.globalHotkeysEnabled)
+            globalHotkeyManager?.setEnabled(globalHotkeysEnabled)
+
+            globalHotkeysSettingObserver = NotificationCenter.default.addObserver(
+                forName: UserDefaults.didChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                guard let self, let manager = self.globalHotkeyManager else { return }
+                let enabled = SettingsPreferenceStore.shared.bool(.globalHotkeysEnabled)
+                manager.setEnabled(enabled)
+            }
+
             Task {
                 await startSession(for: model)
                 await DiagnosticsSupportSummary.refreshLogSnapshot(
@@ -188,6 +205,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let descriptions = activities.map(\.title)
         let joined = ListFormatter.localizedString(byJoining: descriptions)
         return "SakuraCord is handling \(joined). Quitting will stop this activity immediately."
+    }
+
+    deinit {
+        if let observer = globalHotkeysSettingObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
     }
 }
 
