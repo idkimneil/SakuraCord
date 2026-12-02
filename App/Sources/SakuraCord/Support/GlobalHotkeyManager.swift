@@ -68,7 +68,7 @@ final class GlobalHotkeyManager {
         if shortcut.modifiers.contains(.control) { modifiers |= UInt32(controlKey) }
         if shortcut.modifiers.contains(.shift) { modifiers |= UInt32(shiftKey) }
 
-        let hotKeyID = HotKeyID(signature: OSType("SCHK"), id: UInt32(action.hashValue))
+        let hotKeyID = EventHotKeyID(signature: OSType("SCHK"), id: UInt32(action.hashValue))
         var registration = HotkeyRegistration(action: action, hotKeyID: hotKeyID)
 
         let status = RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &registration.eventHotKeyRef)
@@ -104,8 +104,8 @@ final class GlobalHotkeyManager {
     }
 
     private func handleHotkeyEvent(_ event: EventRef) -> OSStatus {
-        var hotKeyID = HotKeyID()
-        let status = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<HotKeyID>.size, nil, &hotKeyID)
+        var hotKeyID = EventHotKeyID()
+        let status = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &hotKeyID)
         guard status == noErr else { return status }
 
         for (action, registration) in hotkeys where registration.hotKeyID.id == hotKeyID.id {
@@ -150,6 +150,6 @@ final class GlobalHotkeyManager {
 
 private struct HotkeyRegistration {
     let action: KeyboardShortcutAction
-    let hotKeyID: HotKeyID
+    let hotKeyID: EventHotKeyID
     var eventHotKeyRef: EventHotKeyRef?
 }
