@@ -28,7 +28,9 @@ final class GlobalHotkeyManager {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.reloadHotkeys()
+            Task { @MainActor in
+                self?.reloadHotkeys()
+            }
         }
     }
 
@@ -68,7 +70,8 @@ final class GlobalHotkeyManager {
         if shortcut.modifiers.contains(.control) { modifiers |= UInt32(controlKey) }
         if shortcut.modifiers.contains(.shift) { modifiers |= UInt32(shiftKey) }
 
-        let hotKeyID = EventHotKeyID(signature: OSType("SCHK"), id: UInt32(action.hashValue))
+        guard let actionIndex = KeyboardShortcutAction.allCases.firstIndex(of: action) else { return }
+        let hotKeyID = EventHotKeyID(signature: 0x5343484B, id: UInt32(actionIndex))
         var registration = HotkeyRegistration(action: action, hotKeyID: hotKeyID)
 
         let status = RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &registration.eventHotKeyRef)
@@ -90,9 +93,12 @@ final class GlobalHotkeyManager {
         guard eventHandler == nil else { return }
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let status = InstallEventHandler(GetApplicationEventTarget(), { _, event, userData -> OSStatus in
-            guard let userData else { return eventNotHandledErr }
+            guard let userData else { return OSStatus(eventNotHandledErr) }
             let manager = Unmanaged<GlobalHotkeyManager>.fromOpaque(userData).takeUnretainedValue()
-            return manager.handleHotkeyEvent(event)
+            Task { @MainActor in
+                _ = manager.handleHotkeyEvent(event)
+            }
+            return noErr
         }, 1, &eventType, Unmanaged.passUnretained(self).toOpaque(), &eventHandler)
     }
 
@@ -114,7 +120,7 @@ final class GlobalHotkeyManager {
             }
             return noErr
         }
-        return eventNotHandledErr
+        return OSStatus(eventNotHandledErr)
     }
 
     private func triggerHotkey(_ action: KeyboardShortcutAction) {
@@ -139,7 +145,7 @@ final class GlobalHotkeyManager {
         return keyMap[character.lowercased()]
     }
 
-    deinit {
+    isolated deinit {
         if let observer = notificationObserver {
             NotificationCenter.default.removeObserver(observer)
         }
