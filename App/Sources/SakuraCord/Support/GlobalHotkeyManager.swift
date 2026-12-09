@@ -93,6 +93,7 @@ final class GlobalHotkeyManager {
         guard eventHandler == nil else { return }
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let status = InstallEventHandler(GetApplicationEventTarget(), { _, event, userData -> OSStatus in
+            guard let event else { return OSStatus(eventNotHandledErr) }
             guard let userData else { return OSStatus(eventNotHandledErr) }
             let manager = Unmanaged<GlobalHotkeyManager>.fromOpaque(userData).takeUnretainedValue()
             Task { @MainActor in
