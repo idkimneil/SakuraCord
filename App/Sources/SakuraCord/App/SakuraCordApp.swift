@@ -96,6 +96,7 @@ struct SakuraCordApp: App {
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `NSApp.delegate` is SwiftUI's adaptor, not this object.
     private(set) static weak var current: AppDelegate?
@@ -133,9 +134,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
-                guard let self, let manager = self.globalHotkeyManager else { return }
-                let enabled = SettingsPreferenceStore.shared.bool(.globalHotkeysEnabled)
-                manager.setEnabled(enabled)
+                MainActor.assumeIsolated {
+                    guard let self, let manager = self.globalHotkeyManager else { return }
+                    let enabled = SettingsPreferenceStore.shared.bool(.globalHotkeysEnabled)
+                    manager.setEnabled(enabled)
+                }
             }
 
             Task {
@@ -207,7 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return "SakuraCord is handling \(joined). Quitting will stop this activity immediately."
     }
 
-    deinit {
+    isolated deinit {
         if let observer = globalHotkeysSettingObserver {
             NotificationCenter.default.removeObserver(observer)
         }
